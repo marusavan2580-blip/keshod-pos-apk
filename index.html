@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="gu">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#d97706">
+<title>ફાસ્ટ ફૂડ બિલિંગ POS</title>
+<style>
+  :root {
+    --primary: #d97706; --primary-dark: #b45309; --bg: #f8fafc; --card: #ffffff;
+    --text: #1e293b; --muted: #64748b; --border: #e2e8f0; --green: #16a34a; --blue: #2563eb; --red: #dc2626;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+  body { background: var(--bg); color: var(--text); padding-bottom: 85px; }
+  header { background: var(--primary); color: #fff; padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 100; }
+  header h1 { font-size: 1.15rem; font-weight: 700; }
+  .token-badge { background: rgba(255,255,255,0.2); padding: 4px 10px; border-radius: 20px; font-weight: 700; }
+  nav { display: flex; background: #fff; border-bottom: 1px solid var(--border); position: sticky; top: 48px; z-index: 99; }
+  nav button { flex: 1; padding: 12px 8px; border: none; background: none; font-weight: 700; color: var(--muted); border-bottom: 3px solid transparent; }
+  nav button.active { color: var(--primary); border-bottom-color: var(--primary); }
+  .container { max-width: 800px; margin: 0 auto; padding: 12px; }
+  .section { display: none; }
+  .section.active { display: block; }
+  .menu-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(145px, 1fr)); gap: 10px; }
+  .item-card { background: var(--card); border: 1.5px solid var(--border); border-radius: 12px; padding: 14px 10px; text-align: center; cursor: pointer; position: relative; }
+  .item-card.selected { border-color: var(--primary); background: #fffbeb; }
+  .item-name { font-weight: 700; font-size: 1rem; margin-bottom: 4px; }
+  .item-price { color: var(--primary-dark); font-weight: 700; font-size: 0.95rem; }
+  .qty-badge { position: absolute; top: -7px; right: -7px; background: var(--primary); color: #fff; width: 25px; height: 25px; border-radius: 50%; font-size: 0.85rem; font-weight: 800; display: flex; align-items: center; justify-content: center; }
+  .cart-bar { position: fixed; bottom: 0; left: 0; right: 0; background: #1e293b; color: #fff; padding: 12px 16px; display: none; justify-content: space-between; align-items: center; z-index: 101; }
+  .btn { padding: 10px 16px; border: none; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 0.95rem; display: inline-block; text-align: center; }
+  .btn-primary { background: var(--primary); color: #fff; }
+  .btn-green { background: var(--green); color: #fff; }
+  .btn-blue { background: var(--blue); color: #fff; }
+  .btn-red { background: var(--red); color: #fff; }
+  .btn-outline { background: #fff; border: 1px solid var(--border); color: var(--text); }
+  .modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.55); z-index: 200; align-items: flex-end; justify-content: center; }
+  .modal.open { display: flex; }
+  .modal-content { background: #fff; width: 100%; max-width: 500px; border-radius: 16px 16px 0 0; padding: 20px; max-height: 90vh; overflow-y: auto; }
+  .cart-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--border); }
+  .qty-controls button { width: 30px; height: 30px; border-radius: 6px; border: 1px solid var(--border); background: #f1f5f9; font-weight: 800; }
+  .pay-tabs { display: flex; gap: 8px; margin: 12px 0; }
+  .pay-tab { flex: 1; padding: 10px; border: 1.5px solid var(--border); border-radius: 8px; text-align: center; font-weight: 700; background: #f8fafc; }
+  .pay-tab.active { border-color: var(--primary); background: #fffbeb; color: var(--primary-dark); }
+  input[type="text"], input[type="number"] { width: 100%; padding: 10px; border: 1px solid var(--border); border-radius: 8px; font-size: 1rem; margin-top: 4px; }
+  .stat-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 16px; }
+  .stat-box { background: #fff; padding: 12px; border-radius: 10px; border: 1px solid var(--border); text-align: center; }
+  .stat-val { font-size: 1.2rem; font-weight: 800; margin-top: 4px; }
+  .card { background: #fff; padding: 14px; border-radius: 12px; border: 1px solid var(--border); margin-bottom: 12px; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+  th, td { padding: 8px; text-align: left; border-bottom: 1px solid var(--border); }
+  #qr-box { text-align: center; margin: 12px 0; padding: 12px; background: #f8fafc; border-radius: 10px; border: 1px dashed #cbd5e1; }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="shop-title">ફાસ્ટ ફૂડ સ્ટોલ - કેશોદ</h1>
+  <span class="token-badge">ટોકન #<span id="next-token">1</span></span>
+</header>
+<nav id="main-nav">
+  <button type="button" class="active" data-tab="pos">બિલિંગ (POS)</button>
+  <button type="button" data-tab="reports">હિસાબ / રિપોર્ટ</button>
+  <button type="button" data-tab="settings">મેનુ & સેટિંગ્સ</button>
+</nav>
+<div class="container">
+  <div id="pos" class="section active"><div class="menu-grid" id="menu-grid"></div></div>
+  <div id="reports" class="section">
+    <div class="stat-grid">
+      <div class="stat-box"><div>કુલ વેચાણ</div><div class="stat-val" id="rep-total">₹0</div></div>
+      <div class="stat-box"><div style="color:var(--green)">Cash</div><div class="stat-val" id="rep-cash">₹0</div></div>
+      <div class="stat-box"><div style="color:var(--blue)">UPI</div><div class="stat-val" id="rep-upi">₹0</div></div>
+    </div>
+    <div class="card" style="display:flex; gap:8px; flex-wrap:wrap;">
+      <button type="button" class="btn btn-green" id="btn-export">Excel / CSV ડાઉનલોડ</button>
+      <button type="button" class="btn btn-red" id="btn-clear-today">આજનો હિસાબ ક્લિયર કરો</button>
+    </div>
+    <div class="card">
+      <h3 style="margin-bottom:8px;">આજના બિલ (<span id="rep-count">0</span>)</h3>
+      <table><thead><tr><th>ટોકન</th><th>સમય</th><th>પેમેન્ટ</th><th>રકમ</th></tr></thead><tbody id="orders-tbody"></tbody></table>
+    </div>
+  </div>
+  <div id="settings" class="section">
+    <div class="card">
+      <h3>દુકાન અને UPI સેટિંગ્સ</h3>
+      <div style="margin-top:10px;"><label>દુકાનનું નામ</label><input type="text" id="set-shop"></div>
+      <div style="margin-top:10px;"><label>UPI ID</label><input type="text" id="set-upi" placeholder="example@okicici"></div>
+      <button type="button" class="btn btn-primary" style="margin-top:12px; width:100%;" id="btn-save-settings">સેટિંગ્સ સેવ કરો</button>
+    </div>
+    <div class="card">
+      <h3>મેનુ ભાવ ફેરફાર / નવી આઈટમ</h3>
+      <div style="display:flex; gap:8px; margin-top:10px;">
+        <input type="text" id="new-name" placeholder="આઈટમનું નામ">
+        <input type="number" id="new-price" placeholder="ભાવ ₹" style="max-width:100px;">
+        <button type="button" class="btn btn-green" id="btn-add-item">+</button>
+      </div>
+      <div id="manage-menu-list" style="margin-top:12px;"></div>
+    </div>
+  </div>
+</div>
+<div class="cart-bar" id="cart-bar">
+  <div><div style="font-size:0.85rem; color:#cbd5e1;"><span id="cart-count">0</span> આઈટમ</div><div style="font-size:1.2rem; font-weight:800;">કુલ: ₹<span id="cart-total">0</span></div></div>
+  <div style="display:flex; gap:8px;">
+    <button type="button" class="btn btn-red" id="btn-clear-cart">રદ</button>
+    <button type="button" class="btn btn-green" id="btn-open-checkout">બિલ બનાવો →</button>
+  </div>
+</div>
+<div class="modal" id="checkout-modal">
+  <div class="modal-content">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+      <h3>બિલ વિગત (ટોકન #<span id="modal-token">1</span>)</h3>
+      <button type="button" class="btn btn-outline" id="btn-close-checkout">✕</button>
+    </div>
+    <div id="cart-items-list"></div>
+    <div style="display:flex; justify-content:space-between; font-size:1.2rem; font-weight:800; margin:12px 0;"><span>ચૂકવવાની રકમ:</span><span>₹<span id="modal-total">0</span></span></div>
+    <div class="pay-tabs" id="pay-tabs">
+      <button type="button" class="pay-tab active" data-mode="Cash">💵 Cash</button>
+      <button type="button" class="pay-tab" data-mode="UPI">📱 UPI</button>
+      <button type="button" class="pay-tab" data-mode="Split">⚖️ Split</button>
+    </div>
+    <div id="cash-section"><label>ગ્રાહકે આપેલા રોકડા ₹</label><input type="number" id="cash-given"><div style="margin-top:6px; font-weight:700; color:var(--green);" id="change-due"></div></div>
+    <div id="upi-section" style="display:none;"><div id="qr-box"></div></div>
+    <div id="split-section" style="display:none;"><div style="display:flex; gap:8px;"><div style="flex:1;"><label>Cash ₹</label><input type="number" id="split-cash"></div><div style="flex:1;"><label>UPI ₹</label><input type="number" id="split-upi"></div></div></div>
+    <button type="button" class="btn btn-primary" style="width:100%; margin-top:16px; padding:14px;" id="btn-complete-order">✓ પેમેન્ટ મેળવ્યું & બિલ સેવ કરો</button>
+  </div>
+</div>
+<div class="modal" id="receipt-modal">
+  <div class="modal-content" style="text-align:center;">
+    <h3 style="color:var(--green);">✓ બિલ સેવ થઈ ગયું!</h3>
+    <pre id="receipt-text" style="text-align:left; background:#f8fafc; padding:12px; border-radius:8px; margin:12px 0; white-space:pre-wrap;"></pre>
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+      <button type="button" class="btn btn-green" style="flex:1;" id="btn-whatsapp">WhatsApp મોકલો</button>
+      <button type="button" class="btn btn-blue" style="flex:1;" id="btn-print">પ્રિન્ટ</button>
+      <button type="button" class="btn btn-primary" style="width:100%;" id="btn-close-receipt">નવો ઓર્ડર</button>
+    </div>
+  </div>
+</div>
+<script>
+(function(){
+  const DEFAULT_MENU = [
+    {id:1,name:"દાબેલી",price:20},{id:2,name:"ઘૂઘરા",price:25},{id:3,name:"વડા પાઉં",price:20},
+    {id:4,name:"બોમ્બે ભેળ",price:30},{id:5,name:"વેજીટેબલ સેન્ડવીચ",price:40},{id:6,name:"મસાલા પાઉં સેન્ડવીચ",price:35},
+    {id:7,name:"બ્રેડ પકોડા",price:25},{id:8,name:"પકોડા",price:30},{id:9,name:"બટેટા ભૂંગરા",price:20},
+    {id:10,name:"સાદો પફ",price:20},{id:11,name:"પંજાબી પફ",price:30},{id:12,name:"મસાલા છાસ",price:15}
+  ];
+  let memStore = {};
+  try { if (window.name && window.name.startsWith("FFPOS:")) memStore = JSON.parse(window.name.slice(6)); } catch(e){}
+  function safeLoad(k, fb){ try{ const r = localStorage.getItem(k); if(r) return JSON.parse(r);}catch(e){} return memStore[k]!==undefined?memStore[k]:fb; }
+  function safeSave(k, v){ memStore[k]=v; try{window.name="FFPOS:"+JSON.stringify(memStore);}catch(e){} try{localStorage.setItem(k,JSON.stringify(v));}catch(e){} }
+  let menu = safeLoad("ff_menu", DEFAULT_MENU), orders = safeLoad("ff_orders", []), settings = safeLoad("ff_settings", {shop:"ફાસ્ટ ફૂડ સ્ટોલ - કેશોદ", upi:""});
+  let cart = {}, payMode = "Cash", lastReceipt = "";
+  function updateToken(){ const t = new Date().toLocaleDateString(); document.getElementById("next-token").textContent = orders.filter(o=>o.date===t).length+1; }
+  function getCartTotal(){ return Object.entries(cart).reduce((s,[id,q])=>{const m=menu.find(x=>String(x.id)===String(id));return s+(m?m.price*q:0);},0); }
+  function updateCartBar(){ const c=Object.values(cart).reduce((a,b)=>a+b,0), t=getCartTotal(), b=document.getElementById("cart-bar"); b.style.display=c>0?"flex":"none"; document.getElementById("cart-count").textContent=c; document.getElementById("cart-total").textContent=t; }
+  function renderMenu(){ const g=document.getElementById("menu-grid"); g.innerHTML=""; menu.forEach(i=>{const q=cart[i.id]||0, d=document.createElement("div"); d.className="item-card"+(q>0?" selected":""); d.dataset.id=i.id; d.innerHTML=(q>0?'<span class="qty-badge">'+q+'</span>':'')+'<div class="item-name">'+i.name+'</div><div class="item-price">₹'+i.price+'</div>'; g.appendChild(d);}); updateCartBar(); }
+  function renderCheckoutItems(){ const t=getCartTotal(); if(!t){document.getElementById("checkout-modal").classList.remove("open");return;} document.getElementById("modal-total").textContent=t; const l=document.getElementById("cart-items-list"); l.innerHTML=""; Object.entries(cart).forEach(([id,q])=>{const m=menu.find(x=>String(x.id)===String(id)); if(!m)return; const r=document.createElement("div"); r.className="cart-row"; r.innerHTML='<div><strong>'+m.name+'</strong><br><small>₹'+m.price+' x '+q+'</small></div><div class="qty-controls" style="display:flex;align-items:center;gap:8px;"><button type="button" data-act="dec" data-id="'+id+'">-</button><span>'+q+'</span><button type="button" data-act="inc" data-id="'+id+'">+</button><strong style="min-width:45px;text-align:right;">₹'+(m.price*q)+'</strong></div>'; l.appendChild(r);}); }
+  function setPayMode(mode){ payMode=mode; document.querySelectorAll(".pay-tab").forEach(t=>t.classList.toggle("active",t.dataset.mode===mode)); document.getElementById("cash-section").style.display=mode==="Cash"?"block":"none"; document.getElementById("upi-section").style.display=mode==="UPI"?"block":"none"; document.getElementById("split-section").style.display=mode==="Split"?"block":"none"; const t=getCartTotal(); if(mode==="UPI"){const qb=document.getElementById("qr-box"); if(settings.upi){const u="upi://pay?pa="+encodeURIComponent(settings.upi)+"&pn="+encodeURIComponent(settings.shop)+"&am="+t+"&cu=INR"; qb.innerHTML='<div style="font-size:1.1rem;font-weight:800;margin-bottom:8px;">રકમ: ₹'+t+'</div><a href="'+u+'" class="btn btn-blue" style="width:100%;">📱 UPI એપ ખોલો</a>';}else{qb.innerHTML='<p style="color:var(--red);">સેટિંગ્સમાં UPI ID ઉમેરો.</p>';}}else if(mode==="Split"){document.getElementById("split-cash").value=Math.floor(t/2);document.getElementById("split-upi").value=t-Math.floor(t/2);}}
+  function renderReports(){ const t=new Date().toLocaleDateString(), td=orders.filter(o=>o.date===t); let tot=0,c=0,u=0; td.forEach(o=>{tot+=o.total;c+=o.cashAmt;u+=o.upiAmt;}); document.getElementById("rep-total").textContent="₹"+tot; document.getElementById("rep-cash").textContent="₹"+c; document.getElementById("rep-upi").textContent="₹"+u; document.getElementById("rep-count").textContent=td.length; document.getElementById("orders-tbody").innerHTML=td.length?td.map(o=>"<tr><td>#"+o.token+"</td><td>"+o.time+"</td><td>"+o.payMode+"</td><td><strong>₹"+o.total+"</strong></td></tr>").join(""):'<tr><td colspan="4" style="text-align:center;">હજુ કોઈ બિલ નથી</td></tr>'; }
+  function renderManageMenu(){ document.getElementById("manage-menu-list").innerHTML=menu.map(i=>'<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--border);"><span>'+i.name+' - <strong>₹'+i.price+'</strong></span><button type="button" class="btn btn-red" style="padding:4px 10px;" data-del-id="'+i.id+'">✕</button></div>').join(""); }
+  document.getElementById("main-nav").addEventListener("click",e=>{const b=e.target.closest("button[data-tab]");if(!b)return;document.querySelectorAll(".section").forEach(s=>s.classList.remove("active"));document.querySelectorAll("#main-nav button").forEach(x=>x.classList.remove("active"));document.getElementById(b.dataset.tab).classList.add("active");b.classList.add("active");if(b.dataset.tab==="reports")renderReports();});
+  document.getElementById("menu-grid").addEventListener("click",e=>{const c=e.target.closest(".item-card");if(!c)return;cart[c.dataset.id]=(cart[c.dataset.id]||0)+1;renderMenu();});
+  document.getElementById("btn-clear-cart").addEventListener("click",()=>{cart={};renderMenu();});
+  document.getElementById("btn-open-checkout").addEventListener("click",()=>{document.getElementById("modal-token").textContent=document.getElementById("next-token").textContent;renderCheckoutItems();setPayMode("Cash");document.getElementById("checkout-modal").classList.add("open");});
+  document.getElementById("btn-close-checkout").addEventListener("click",()=>document.getElementById("checkout-modal").classList.remove("open"));
+  document.getElementById("cart-items-list").addEventListener("click",e=>{const b=e.target.closest("button[data-act]");if(!b)return;cart[b.dataset.id]=(cart[b.dataset.id]||0)+(b.dataset.act==="inc"?1:-1);if(cart[b.dataset.id]<=0)delete cart[b.dataset.id];renderMenu();renderCheckoutItems();});
+  document.getElementById("pay-tabs").addEventListener("click",e=>{const t=e.target.closest(".pay-tab");if(t)setPayMode(t.dataset.mode);});
+  document.getElementById("cash-given").addEventListener("input",function(){const t=getCartTotal(),g=parseFloat(this.value)||0;document.getElementById("change-due").textContent=g>=t?"પાછા આપવાના: ₹"+(g-t):"";});
+  document.getElementById("btn-complete-order").addEventListener("click",()=>{const t=getCartTotal();if(!t)return;let c=0,u=0;if(payMode==="Cash")c=t;else if(payMode==="UPI")u=t;else{c=parseFloat(document.getElementById("split-cash").value)||0;u=parseFloat(document.getElementById("split-upi").value)||0;}const tok=document.getElementById("next-token").textContent,now=new Date();const items=Object.entries(cart).map(([id,q])=>{const m=menu.find(x=>String(x.id)===String(id));return{name:m.name,price:m.price,qty:q};});orders.unshift({token:tok,date:now.toLocaleDateString(),time:now.toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"}),items,total:t,payMode,cashAmt:c,upiAmt:u});safeSave("ff_orders",orders);lastReceipt=settings.shop+"
+ટોકન #"+tok+"
+"+items.map(i=>i.name+" x"+i.qty+" = ₹"+(i.price*i.qty)).join("
+")+"
+કુલ: ₹"+t+" ("+payMode+")";document.getElementById("receipt-text").textContent=lastReceipt;document.getElementById("checkout-modal").classList.remove("open");cart={};renderMenu();updateToken();document.getElementById("receipt-modal").classList.add("open");});
+  document.getElementById("btn-close-receipt").addEventListener("click",()=>document.getElementById("receipt-modal").classList.remove("open"));
+  document.getElementById("btn-whatsapp").addEventListener("click",()=>window.open("https://wa.me/?text="+encodeURIComponent(lastReceipt),"_blank"));
+  document.getElementById("btn-print").addEventListener("click",()=>window.print());
+  document.getElementById("btn-export").addEventListener("click",()=>{if(!orders.length){alert("કોઈ ડેટા નથી");return;}let csv="Token,Date,Time,PayMode,Cash,UPI,Total
+"+orders.map(o=>[o.token,o.date,o.time,o.payMode,o.cashAmt,o.upiAmt,o.total].join(",")).join("
+");const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["﻿"+csv],{type:"text/csv;charset=utf-8;"}));a.download="hisab.csv";a.click();});
+  document.getElementById("btn-clear-today").addEventListener("click",()=>{if(confirm("આજના બિલ ક્લિયર કરવા છે?")){const t=new Date().toLocaleDateString();orders=orders.filter(o=>o.date!==t);safeSave("ff_orders",orders);updateToken();renderReports();}});
+  document.getElementById("btn-save-settings").addEventListener("click",()=>{settings.shop=document.getElementById("set-shop").value.trim()||"ફાસ્ટ ફૂડ સ્ટોલ - કેશોદ";settings.upi=document.getElementById("set-upi").value.trim();safeSave("ff_settings",settings);document.getElementById("shop-title").textContent=settings.shop;alert("સેવ થઈ ગયું!");});
+  document.getElementById("btn-add-item").addEventListener("click",()=>{const n=document.getElementById("new-name").value.trim(),p=parseFloat(document.getElementById("new-price").value);if(!n||!p)return;menu.push({id:Date.now(),name:n,price:p});safeSave("ff_menu",menu);document.getElementById("new-name").value="";document.getElementById("new-price").value="";renderMenu();renderManageMenu();});
+  document.getElementById("manage-menu-list").addEventListener("click",e=>{const b=e.target.closest("button[data-del-id]");if(!b)return;menu=menu.filter(m=>String(m.id)!==String(b.dataset.delId));safeSave("ff_menu",menu);renderMenu();renderManageMenu();});
+  document.getElementById("shop-title").textContent=settings.shop;document.getElementById("set-shop").value=settings.shop;document.getElementById("set-upi").value=settings.upi;updateToken();renderMenu();renderReports();renderManageMenu();
+})();
+</script>
+</body>
+</html>
